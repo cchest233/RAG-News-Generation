@@ -1,0 +1,46 @@
+version: "3.9"
+services:
+  redpanda:
+    image: redpandadata/redpanda:v24.1.6
+    command: [
+      "redpanda", "start",
+      "--overprovisioned", "--smp", "1",
+      "--memory", "512M", "--reserve-memory", "0M",
+      "--node-id", "0",
+      "--check=false",
+      "--kafka-addr", "PLAINTEXT://0.0.0.0:9092",
+      "--advertise-kafka-addr", "PLAINTEXT://redpanda:9092"
+    ]
+    ports:
+      - "9092:9092"
+      - "9644:9644"
+
+  controller:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    env_file: .env
+    depends_on:
+      - redpanda
+    volumes:
+      - ./output:/app/output
+      - ./data.db:/app/data.db
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      KAFKA_GROUP_CONTROLLER: rag.controller2
+    command: ["python","-m","src.controller.main"]
+
+  worker-article:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    env_file: .env
+    depends_on:
+      - redpanda
+    volumes:
+      - ./output:/app/output
+      - ./data.db:/app/data.db
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      KAFKA_GROUP_ARTICLE: rag.article
+    command: ["python","-m","src.workers.article_worker"]
